@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Video Quality Editor</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1b293b;--panel2:#24354b;--blue:#3478f6;--muted:#a9b7c9}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101827,#15243a);color:#f7f9fc;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+main{width:min(100%,560px);margin:auto;padding:calc(22px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;margin:6px 0 24px}.logo{width:46px;height:46px;border-radius:14px;background:#203e68;display:grid;place-items:center;font-size:23px}
+h1{font-size:20px;margin:0;letter-spacing:.3px}header p{margin:4px 0 0;color:var(--muted);font-size:12px}
+h2{font-size:25px;margin:0 0 7px}.sub{color:var(--muted);font-size:14px;line-height:1.45;margin:0 0 20px}
+.card{background:rgba(27,41,59,.96);border:1px solid #2b3d54;border-radius:20px;padding:17px;margin:14px 0}
+.pick{width:100%;border:1.5px dashed #52749e;background:#20334c;border-radius:16px;padding:22px 14px;text-align:center;color:#fff;cursor:pointer}
+.pick strong{display:block;margin:8px 0 4px}.hint{font-size:12px;color:var(--muted)}
+input[type=file]{display:none}
+.file-name{font-size:13px;color:#dce8f8;overflow-wrap:anywhere;margin-top:12px}
+label{display:block;font-weight:650;font-size:14px;margin:0 0 11px}
+select{width:100%;appearance:none;background:#101d2e;border:1px solid #3a506b;border-radius:12px;color:white;padding:15px;font-size:16px}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin:12px 1px 0}
+button{border:0;border-radius:14px;padding:16px;width:100%;font-size:15px;font-weight:750;cursor:pointer}
+.primary{background:var(--blue);color:white;margin-top:16px}.secondary{background:#2b3c52;color:white;margin-top:10px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.progress-wrap{height:9px;background:#0d1725;border-radius:20px;overflow:hidden;margin:12px 0 8px}
+#bar{height:100%;width:0;background:linear-gradient(90deg,#3987ff,#6ab7ff);transition:width .2s}
+.status{font-size:13px;color:#d7e4f4;min-height:19px}
+#preview{width:100%;max-height:230px;border-radius:12px;background:#080d14;margin-top:12px;display:none}
+.foot{font-size:11px;color:#8798ad;text-align:center;line-height:1.5;margin:22px 8px}
+</style>
+</head>
+<body>
+<main>
+<header><div class="logo">🎬</div><div><h1>VIDEO QUALITY EDITOR</h1><p>iPhone Edition · Video Converter</p></div></header>
+<h2>Измени качество видео</h2>
+<p class="sub">Выбери ролик, укажи разрешение и создай уменьшенную копию.</p>
+
+<section class="card">
+  <label>1. Исходное видео</label>
+  <label class="pick" for="videoFile"><span style="font-size:28px">＋</span><strong>Выбрать видео</strong><span class="hint">Откроется приложение «Фото» или «Файлы»</span></label>
+  <input id="videoFile" type="file" accept="video/*">
+  <div id="fileName" class="file-name">Видео ещё не выбрано</div>
+  <video id="preview" controls playsinline></video>
+</section>
+
+<section class="card">
+  <label for="resolution">2. Выходное разрешение</label>
+  <select id="resolution">
+    <option value="3840:2160">4K · 2160p · 3840 × 2160</option>
+    <option value="2560:1440">2K · 1440p · 2560 × 1440</option>
+    <option value="1920:1080" selected>1080p · 1920 × 1080</option>
+    <option value="1280:720">720p · 1280 × 720</option>
+    <option value="640:360">360p · 640 × 360</option>
+    <option value="426:240">240p · 426 × 240</option>
+    <option value="256:144">144p · 256 × 144</option>
+  </select>
+  <p class="note">Пропорции исходного ролика сохраняются; при необходимости добавляются поля. Выбор большего разрешения не добавляет исходных деталей.</p>
+  <button id="convert" class="primary" disabled>КОНВЕРТИРОВАТЬ В MP4</button>
+</section>
+
+<section class="card">
+  <label>3. Обработка</label>
+  <div class="progress-wrap"><div id="bar"></div></div>
+  <div id="status" class="status">Сначала выбери видео.</div>
+  <button id="save" class="secondary" hidden>СОХРАНИТЬ ВИДЕО</button>
+  <button id="share" class="secondary" hidden>ПОДЕЛИТЬСЯ / СОХРАНИТЬ В «ФАЙЛЫ»</button>
+</section>
+<p class="foot">Обработка выполняется в браузере. Для конвертации загружается FFmpeg WebAssembly; видео не отправляется на сервер приложения. Длинные и 4K-ролики могут не обработаться из-за ограничений памяти iPhone. Не закрывай Safari во время конвертации.</p>
+</main>
+<script type="module">
+const fileInput=document.querySelector('#videoFile');
+const fileName=document.querySelector('#fileName');
+const preview=document.querySelector('#preview');
+const convertBtn=document.querySelector('#convert');
+const saveBtn=document.querySelector('#save');
+const shareBtn=document.querySelector('#share');
+const statusEl=document.querySelector('#status');
+const bar=document.querySelector('#bar');
+let selectedFile=null, outputBlob=null, outputName='converted-video.mp4', ffmpeg=null, ffmpegReady=false;
+
+fileInput.addEventListener('change',()=>{
+  selectedFile=fileInput.files?.[0]||null;
+  outputBlob=null;saveBtn.hidden=true;shareBtn.hidden=true;bar.style.width='0%';
+  if(!selectedFile){fileName.textContent='Видео ещё не выбрано';convertBtn.disabled=true;return;}
+  fileName.textContent=`${selectedFile.name} · ${(selectedFile.size/1024/1024).toFixed(1)} МБ`;
+  preview.src=URL.createObjectURL(selectedFile);preview.style.display='block';
+  convertBtn.disabled=false;statusEl.textContent='Видео выбрано. Можно начинать.';
+});
+
+async function loadFFmpeg(){
+  if(ffmpegReady)return;
+  statusEl.textContent='Загрузка видеодвижка… При первом запуске это может занять время.';
+  const {FFmpeg}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+  const {toBlobURL}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js');
+  ffmpeg=new FFmpeg();
+  ffmpeg.on('progress',({progress})=>{
+    if(Number.isFinite(progress))bar.style.width=`${Math.max(0,Math.min(99,progress*100))}%`;
+  });
+  const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+  await ffmpeg.load({
+    coreURL:await toBlobURL(`${base}/ffmpeg-core.js`,'text/javascript'),
+    wasmURL:await toBlobURL(`${base}/ffmpeg-core.wasm`,'application/wasm')
+  });
+  ffmpegReady=true;
+}
+
+convertBtn.addEventListener('click',async()=>{
+  if(!selectedFile)return;
+  convertBtn.disabled=true;saveBtn.hidden=true;shareBtn.hidden=true;bar.style.width='0%';
+  try{
+    await loadFFmpeg();
+    statusEl.textContent='Подготовка видео…';
+    const inputExt=(selectedFile.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const inputName=`input.${inputExt||'mp4'}`;
+    outputName=(selectedFile.name.replace(/\.[^.]+$/,'')||'video')+'_converted.mp4';
+    const outputFile='output.mp4';
+    await ffmpeg.writeFile(inputName,new Uint8Array(await selectedFile.arrayBuffer()));
+    const [w,h]=document.querySelector('#resolution').value.split(':');
+    await ffmpeg.exec([
+      '-i',inputName,
+      '-vf',`scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1`,
+      '-c:v','libx264','-preset','ultrafast','-crf','23',
+      '-c:a','aac','-b:a','128k','-movflags','+faststart',
+      outputFile
+    ]);
+    const data=await ffmpeg.readFile(outputFile);
+    outputBlob=new Blob([data.buffer],{type:'video/mp4'});
+    bar.style.width='100%';
+    statusEl.textContent=`Готово! Размер файла: ${(outputBlob.size/1024/1024).toFixed(1)} МБ.`;
+    saveBtn.hidden=false;shareBtn.hidden=false;
+    await ffmpeg.deleteFile(inputName);await ffmpeg.deleteFile(outputFile);
+  }catch(err){
+    console.error(err);
+    statusEl.textContent='Не удалось обработать видео. Попробуй более короткий ролик или меньшее разрешение.';
+    alert('Ошибка обработки: '+(err?.message||err));
+  }finally{convertBtn.disabled=false;}
+});
+
+function downloadResult(){
+  if(!outputBlob)return;
+  const url=URL.createObjectURL(outputBlob);
+  const a=document.createElement('a');a.href=url;a.download=outputName;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+saveBtn.addEventListener('click',downloadResult);
+shareBtn.addEventListener('click',async()=>{
+  if(!outputBlob)return;
+  const file=new File([outputBlob],outputName,{type:'video/mp4'});
+  if(navigator.share && (!navigator.canShare || navigator.canShare({files:[file]}))){
+    try{await navigator.share({files:[file],title:'Готовое видео'});}
+    catch(e){if(e.name!=='AbortError')downloadResult();}
+  }else downloadResult();
+});
+</script>
+</body>
+</html>
